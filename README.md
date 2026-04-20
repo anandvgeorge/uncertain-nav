@@ -1,1 +1,5 @@
-# uncertain-nav
+# UncertainNav
+
+A minimal, from-scratch framework for constructing and analyzing uncertainty in visual-inertial systems, progressing from geometric fundamentals to belief-space trajectory planning and uncertainty-aware control through reproducible, phase-wise experiments.
+
+See the [roadmap](docs/roadmap.md) for phase-wise plan.
