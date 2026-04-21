@@ -19,3 +19,16 @@ uv sync
 ```
 
 This creates `.venv/` and installs all dependencies at the exact versions specified in `uv.lock`.
+
+## Running experiments
+
+```bash
+uv run python -m experiments.phase0.random_points
+```
+
+Or activate the environment first:
+
+```bash
+source .venv/bin/activate
+python -m experiments.phase0.random_points
+```
