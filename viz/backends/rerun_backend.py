@@ -1,0 +1,133 @@
+import numpy as np
+
+from viz.backends.base import Backend
+
+# Body-to-camera rotation: maps body frame (X=forward, Y=left, Z=up)
+# to camera RDF frame (X=right, Y=down, Z=optical).
+# At euler=(0,0,0) the camera looks along world +X.
+_R_BASE = np.array([[0, -1,  0],
+                    [0,  0, -1],
+                    [1,  0,  0]], dtype=float)
+
+
+class RerunBackend(Backend):
+    """
+    Rerun backend — logs scene data as a temporal recording.
+
+    Each trajectory step is logged as a separate frame on the "frame" timeline,
+    allowing interactive scrubbing in the Rerun viewer.
+
+    Entity layout:
+        world/                      ViewCoordinates.RIGHT_HAND_Z_UP  (static)
+          landmarks                 Points3D                          (static)
+          trajectory                LineStrips3D                      (per frame, grows)
+          camera                    Transform3D                       (per frame)
+          camera/intrinsics         Pinhole                           (static or per frame)
+          camera/rays               Arrows3D                          (per frame)
+
+    Requires: rerun-sdk  (`uv add rerun-sdk`)
+    """
+
+    def __init__(self, app_id: str = "uncertain-nav", spawn: bool = True):
+        try:
+            import rerun as rr
+        except ImportError:
+            raise ImportError(
+                "rerun-sdk is required for the Rerun backend.\n"
+                "Install it with:  uv add rerun-sdk"
+            )
+
+        self._rr = rr
+        self._app_id = app_id
+
+        rr.init(app_id)
+        rr.log("world", rr.ViewCoordinates.RIGHT_HAND_Z_UP, static=True)
+
+        if spawn:
+            rr.spawn()
+
+        # Intrinsics — set externally by SceneVisualizer before render()
+        self.K = None
+        self.img_width = 640
+        self.img_height = 480
+
+    # ------------------------------------------------------------------
+    # Backend protocol
+    # ------------------------------------------------------------------
+
+    def log_static_landmarks(self, points: np.ndarray) -> None:
+        rr = self._rr
+        rr.log(
+            "world/landmarks",
+            rr.Points3D(points, colors=[70, 130, 180], radii=0.05),
+            static=True,
+        )
+        # World coordinate axes — drawn once at the origin
+        rr.log(
+            "world/axes",
+            rr.Arrows3D(
+                origins=[[0, 0, 0]] * 3,
+                vectors=[[1, 0, 0], [0, 1, 0], [0, 0, 1]],
+                colors=[[255, 0, 0], [0, 255, 0], [0, 0, 255]],  # X=red Y=green Z=blue
+                radii=0.02,
+                labels=["X", "Y", "Z"],
+            ),
+            static=True,
+        )
+
+    def log_trajectory_step(
+        self,
+        step: int,
+        positions_so_far: np.ndarray,
+        R: np.ndarray,
+        t: np.ndarray,
+    ) -> None:
+        rr = self._rr
+
+        rr.set_time("frame", sequence=step)
+
+        # Growing trajectory path
+        rr.log(
+            "world/trajectory",
+            rr.LineStrips3D([positions_so_far], colors=[[255, 165, 0]], radii=0.02),
+        )
+
+        # R is body-to-world (body X = forward). Convert to cam-to-world for Rerun:
+        # R_cw = R_body_to_world @ R_BASE^T  (body X -> cam Z, body -Y -> cam X, body -Z -> cam Y)
+        R_cw = R @ _R_BASE.T
+        rr.log(
+            "world/camera",
+            rr.Transform3D(translation=t, mat3x3=R_cw),
+        )
+
+        # Camera axes as arrows in camera-local space.
+        # Rerun applies the parent world/camera Transform3D automatically.
+        # RDF: X=right(red), Y=down(green), Z=optical/forward(blue).
+        axis_len = 0.5
+        rr.log(
+            "world/camera/axes",
+            rr.Arrows3D(
+                origins=[[0, 0, 0]] * 3,
+                vectors=np.eye(3) * axis_len,
+                colors=[[255, 0, 0], [0, 255, 0], [0, 0, 255]],
+            ),
+        )
+
+        # Camera intrinsics — draws the frustum automatically in the viewer
+        if self.K is not None:
+            fx, fy = self.K[0, 0], self.K[1, 1]
+            cx, cy = self.K[0, 2], self.K[1, 2]
+            rr.log(
+                "world/camera/intrinsics",
+                rr.Pinhole(
+                    focal_length=[fx, fy],
+                    principal_point=[cx, cy],
+                    width=self.img_width,
+                    height=self.img_height,
+                    camera_xyz=rr.ViewCoordinates.RDF,
+                ),
+            )
+
+    def finalize(self, save_path: str | None = None) -> None:
+        if save_path is not None:
+            self._rr.save(save_path)
