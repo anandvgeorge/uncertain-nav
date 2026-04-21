@@ -3,7 +3,6 @@ import matplotlib.pyplot as plt
 from mpl_toolkits.mplot3d.art3d import Line3DCollection
 
 from viz.backends.base import Backend
-from viz.plot_3d import set_equal_axes
 
 # Body-to-camera rotation: maps body frame (X=forward, Y=left, Z=up)
 # to camera RDF frame (X=right, Y=down, Z=optical).
@@ -93,63 +92,23 @@ class MatplotlibBackend(Backend):
             ax.quiver(*t, *R_cw[:, 1], length=d, color="green", normalize=True)
             ax.quiver(*t, *R_cw[:, 2], length=d, color="blue",  normalize=True, label="cam Z (fwd)")
 
-            frustum_lines = self._frustum_lines(R_cw, t, self.K, self.img_width, self.img_height, self.frustum_depth)
-            lc = Line3DCollection(frustum_lines, colors="yellow", linewidths=1.5)
-            ax.add_collection3d(lc)
-
         ax.set_xlabel("X")
         ax.set_ylabel("Y")
         ax.set_zlabel("Z")
         ax.legend(fontsize=8)
 
         if all_points:
-            set_equal_axes(ax, np.vstack(all_points))
+            pts = np.vstack(all_points)
+            mins, maxs = pts.min(axis=0), pts.max(axis=0)
+            center = (mins + maxs) / 2
+            half = (maxs - mins).max() / 2 or 1.0
+            ax.set_xlim(center[0] - half, center[0] + half)
+            ax.set_ylim(center[1] - half, center[1] + half)
+            ax.set_zlim(center[2] - half, center[2] + half)
 
         if save_path:
             fig.savefig(save_path, dpi=150, bbox_inches="tight")
         else:
             plt.show()
 
-    # ------------------------------------------------------------------
-    # Internals
-    # ------------------------------------------------------------------
-
-    def _frustum_lines(self, R, t, K, W, H, depth):
-        """
-        Return a list of (2,3) line segments forming a camera frustum wireframe.
-        If K is None, falls back to a simple axis cross at t.
-        """
-        if K is None:
-            # Draw a small axis cross instead
-            d = depth * 0.5
-            lines = [
-                [t, t + R[:, 0] * d],
-                [t, t + R[:, 1] * d],
-                [t, t + R[:, 2] * d],
-            ]
-            return lines
-
-        fx, fy = K[0, 0], K[1, 1]
-        cx, cy = K[0, 2], K[1, 2]
-
-        # Four image corners in camera space at z=depth
-        corners_cam = np.array([
-            [(0 - cx) / fx * depth,  (0 - cy) / fy * depth,  depth],
-            [(W - cx) / fx * depth,  (0 - cy) / fy * depth,  depth],
-            [(W - cx) / fx * depth,  (H - cy) / fy * depth,  depth],
-            [(0 - cx) / fx * depth,  (H - cy) / fy * depth,  depth],
-        ])  # (4, 3)
-
-        # Transform to world space
-        corners_world = (R @ corners_cam.T).T + t  # (4, 3)
-        apex = t
-
-        lines = []
-        # Apex to each corner
-        for c in corners_world:
-            lines.append([apex, c])
-        # Rectangle at far plane
-        for i in range(4):
-            lines.append([corners_world[i], corners_world[(i + 1) % 4]])
-
-        return lines
+    
