@@ -1,15 +1,19 @@
 import numpy as np
 
 def look_at_rotation(p, target, up=np.array([0, 0, 1])):
-    z = target - p
-    z = z / np.linalg.norm(z)
+    """
+    Body-to-world rotation where body X points toward target.
 
-    x = np.cross(up, z)
-    x = x / np.linalg.norm(x)
-
-    y = np.cross(z, x)
-
-    return np.stack([x, y, z], axis=1)
+    Convention matches euler_to_R: body X = forward, body Z = up-ish, body Y = Z x X.
+    At euler=(0,0,0) and target along +X, result is the identity.
+    """
+    bx = target - p
+    bx = bx / np.linalg.norm(bx)
+    # Gram-Schmidt: remove forward component from up to get orthogonal body-Z
+    bz = up - np.dot(up, bx) * bx
+    bz = bz / np.linalg.norm(bz)
+    by = np.cross(bz, bx)  # right-hand: Y = Z x X
+    return np.stack([bx, by, bz], axis=1)  # columns: body X, Y, Z in world
 
 # rotaion conversion
 def rot_x(angle_rad):
