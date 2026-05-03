@@ -24,7 +24,7 @@ def transform_to_camera(
     assert np.isclose(np.linalg.det(R), 1.0, atol=1e-6), "R is not a valid rotation matrix (determinant not 1)"
     
     X_rel = points_world - t
-    X_inertial = (R @ X_rel.T).T  # body frame where X=forward, Y=left, Z=up
+    X_inertial = (R.T @ X_rel.T).T  # body frame where X=forward, Y=left, Z=up
     X_optical = (R_OPTICAL_FROM_INERTIAL @ X_inertial.T).T  # optical
     
     return X_optical
