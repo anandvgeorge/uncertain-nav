@@ -1,47 +1,52 @@
-from sim.landmarks import LandmarkGenerator
-from sim.trajectory import create_trajectory
+import argparse
+from pathlib import Path
+
 from sim.camera import CameraModel
-from sim.measurement import generate_frames
 from viz.scene import SceneVisualizer
+from sim.landmarks import create_landmarks
+from sim.trajectory import create_trajectory
+from sim.measurement import generate_frames
+from utils.config import load_config
+
+_DEFAULT_CFG = Path(__file__).parent.parent.parent/ "configs" / "phase0_random_points.yaml"
 
 
-if __name__ == "__main__":
+def run(cfg: dict):
+    # landmarks
+    landmarks = create_landmarks(cfg["landmarks"], seed=cfg.get("seed", 0))
 
-    # generate random landmarks
-    landmark_generator = LandmarkGenerator(seed=42)
-    landmarks = landmark_generator.random_3d(
-        n_points=200,
-        x_range=(3, 10),
-        y_range=(-5, 5),
-        z_range=(-5, 5))
-    assert landmarks.shape == (200, 3)
-    
-    # generate trajectory
-    straight_trajectory_cfg = {
-        "type": "straight",
-        "start": [0, 0, 0],
-        "end": [8, 0, 0],
-        "orientation": "fixed",  # ["fixed", "look_at"]
-        "euler_angle": [0, 0, 45], # for "fixed" mode, ignored for "look_at" mode
-        "look_at": [5, 0, 5]  # for "look_at" mode, ignored for "fixed" mode
-    }
-    trajectory = create_trajectory(straight_trajectory_cfg)
-    poses = trajectory.generate()
-    
-    # define camera 
+    # camera
+    cam_cfg = cfg["camera"]
     cam = CameraModel(
-        fx=500, fy=500, cx=320, cy=240,
-        width=640, height=480
+        fx=cam_cfg["fx"], fy=cam_cfg["fy"],
+        cx=cam_cfg["cx"], cy=cam_cfg["cy"],
+        width=cam_cfg["width"], height=cam_cfg["height"],
     )
-    
-    # generate measurements
+
+    # trajectory
+    poses = create_trajectory(cfg["trajectory"]).generate()
+
+    # measurements
     frames = generate_frames(cam, poses, landmarks)
 
     # visualise
-    # Switch to backend="rerun" for temporal step-by-step camera walk
-    viz = SceneVisualizer(backend="rerun")  # ["matplotlib", "rerun"]
+    viz_cfg = cfg.get("viz", {})
+    viz = SceneVisualizer(backend=viz_cfg.get("backend", "matplotlib"))
     viz.add_camera_intrinsics(K=cam.K, width=cam.width, height=cam.height)
     viz.add_landmarks(landmarks)
     viz.add_trajectory(poses)
     viz.add_frames(frames)
     viz.render()
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser()
+    parser.add_argument(
+        "--config", "-c",
+        default=str(_DEFAULT_CFG),
+        help="Path to YAML scenario config (default: configs/phase0_random_points.yaml)",
+    )
+    args = parser.parse_args()
+
+    cfg = load_config(args.config)
+    run(cfg)

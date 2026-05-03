@@ -77,3 +77,61 @@ class LandmarkGenerator:
         points = np.loadtxt(path)
         assert points.shape[1] == 3, "Expected Nx3 format"
         return points
+
+
+def create_landmarks(cfg: dict, seed: int = 0) -> np.ndarray:
+    """
+    Create landmarks from a config dict.
+
+    Config keys:
+        type        : "random_3d" | "planar" | "corridor" | "file"
+
+        random_3d:
+            n_points  : int
+            x_range   : [min, max]
+            y_range   : [min, max]
+            z_range   : [min, max]
+
+        planar:
+            n_points  : int
+            plane_z   : float
+            x_range   : [min, max]
+            y_range   : [min, max]
+
+        corridor:
+            n_points     : int
+            length       : float
+            width        : float
+            height_range : [min, max]
+
+        file:
+            path      : str
+    """
+    gen = LandmarkGenerator(seed=seed)
+    lm_type = cfg["type"]
+
+    if lm_type == "random_3d":
+        return gen.random_3d(
+            n_points=cfg.get("n_points", 100),
+            x_range=cfg.get("x_range", (-5, 5)),
+            y_range=cfg.get("y_range", (-5, 5)),
+            z_range=cfg.get("z_range", (3, 10)),
+        )
+    elif lm_type == "planar":
+        return gen.planar(
+            n_points=cfg.get("n_points", 100),
+            plane_z=cfg.get("plane_z", 5.0),
+            x_range=cfg.get("x_range", (-5, 5)),
+            y_range=cfg.get("y_range", (-5, 5)),
+        )
+    elif lm_type == "corridor":
+        return gen.corridor(
+            n_points=cfg.get("n_points", 100),
+            length=cfg.get("length", 20),
+            width=cfg.get("width", 2),
+            height_range=cfg.get("height_range", (2, 5)),
+        )
+    elif lm_type == "file":
+        return gen.from_file(cfg["path"])
+    else:
+        raise ValueError(f"Unknown landmark type: {lm_type!r}")
