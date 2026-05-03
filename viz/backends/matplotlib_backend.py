@@ -58,6 +58,7 @@ class MatplotlibBackend(Backend):
         self,
         step: int,
         cam_pos: np.ndarray,
+        points_cam: np.ndarray,
         visible_world_pts: np.ndarray,
         uv: np.ndarray,
     ) -> None:

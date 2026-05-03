@@ -132,6 +132,7 @@ class RerunBackend(Backend):
         self,
         step: int,
         cam_pos: np.ndarray,
+        points_cam: np.ndarray,
         visible_world_pts: np.ndarray,
         uv: np.ndarray,
     ) -> None:
@@ -140,8 +141,8 @@ class RerunBackend(Backend):
 
         if len(visible_world_pts) > 0:
             # Rays: arrows from camera center to each visible landmark
-            origins = np.tile(cam_pos, (len(visible_world_pts), 1))
-            vectors = visible_world_pts - cam_pos
+            origins = np.zeros((len(points_cam), 3))
+            vectors = points_cam
             rr.log(
                 "world/camera/rays",
                 rr.Arrows3D(

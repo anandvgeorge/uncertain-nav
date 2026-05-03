@@ -134,6 +134,7 @@ class SceneVisualizer:
                 self._backend.log_frame_observations(
                     step=frame.step,
                     cam_pos=frame.t,
+                    points_cam=frame.points_cam,
                     visible_world_pts=self._landmarks[frame.ids],
                     uv=frame.uv,
                 )

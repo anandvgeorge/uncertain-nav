@@ -50,6 +50,7 @@ class Backend(ABC):
         self,
         step: int,
         cam_pos: np.ndarray,
+        points_cam: np.ndarray,
         visible_world_pts: np.ndarray,
         uv: np.ndarray,
     ) -> None:
@@ -59,6 +60,7 @@ class Backend(ABC):
         Args:
             step:               integer frame index
             cam_pos:            (3,) camera position in world frame
+            points_cam:         (M, 3) visible landmark positions in camera (RDF) frame
             visible_world_pts:  (M, 3) world-frame positions of visible landmarks
             uv:                 (M, 2) pixel coordinates of visible landmarks
         """
