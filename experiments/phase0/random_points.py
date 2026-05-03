@@ -1,5 +1,5 @@
 from sim.landmarks import LandmarkGenerator
-from sim.trajectory import StraightTrajectory
+from sim.trajectory import create_trajectory
 from sim.camera import CameraModel
 from sim.measurement import generate_frames
 from viz.scene import SceneVisualizer
@@ -17,15 +17,15 @@ if __name__ == "__main__":
     assert landmarks.shape == (200, 3)
     
     # generate trajectory
-    trajectory_cfg = {
+    straight_trajectory_cfg = {
         "type": "straight",
         "start": [0, 0, 0],
         "end": [8, 0, 0],
-        "orientation": "fixed",
+        "orientation": "fixed",  # ["fixed", "look_at"]
         "euler_angle": [0, 0, 45], # for "fixed" mode, ignored for "look_at" mode
         "look_at": [5, 0, 5]  # for "look_at" mode, ignored for "fixed" mode
     }
-    trajectory = StraightTrajectory(trajectory_cfg)
+    trajectory = create_trajectory(straight_trajectory_cfg)
     poses = trajectory.generate()
     
     # define camera 
