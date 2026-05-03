@@ -27,6 +27,9 @@ class MatplotlibBackend(Backend):
         self._last_R = None
         self._last_t = None
 
+        # Per-frame observation data accumulated for 2D image plane subplot
+        self._obs_frames = []   # list of (step, uv: (M,2))
+
         # Intrinsics used for frustum drawing (set externally by SceneVisualizer)
         self.K = None
         self.img_width = 640
@@ -51,9 +54,25 @@ class MatplotlibBackend(Backend):
         self._last_R = R
         self._last_t = t
 
+    def log_frame_observations(
+        self,
+        step: int,
+        cam_pos: np.ndarray,
+        visible_world_pts: np.ndarray,
+        uv: np.ndarray,
+    ) -> None:
+        self._obs_frames.append((step, uv))
+
     def finalize(self, save_path=None) -> None:
-        fig = plt.figure()
-        ax = fig.add_subplot(111, projection="3d")
+        has_obs = bool(self._obs_frames)
+        if has_obs:
+            fig = plt.figure(figsize=(14, 6))
+            ax = fig.add_subplot(121, projection="3d")
+            ax2d = fig.add_subplot(122)
+        else:
+            fig = plt.figure()
+            ax = fig.add_subplot(111, projection="3d")
+            ax2d = None
 
         all_points = []
 
@@ -105,6 +124,27 @@ class MatplotlibBackend(Backend):
             ax.set_xlim(center[0] - half, center[0] + half)
             ax.set_ylim(center[1] - half, center[1] + half)
             ax.set_zlim(center[2] - half, center[2] + half)
+
+        # 2D image plane — all frames overlaid, colour-coded by frame index
+        if ax2d is not None:
+            n_frames = len(self._obs_frames)
+            cmap = plt.cm.plasma
+            for step, uv in self._obs_frames:
+                color = cmap(step / max(n_frames - 1, 1))
+                ax2d.scatter(uv[:, 0], uv[:, 1], s=10, color=color, alpha=0.7)
+
+            ax2d.set_xlim(0, self.img_width)
+            ax2d.set_ylim(self.img_height, 0)   # v-axis points down
+            ax2d.set_aspect("equal")
+            ax2d.set_xlabel("u (px)")
+            ax2d.set_ylabel("v (px)")
+            ax2d.set_title("Image plane  (early=dark → late=bright)")
+            ax2d.grid(True, linewidth=0.4, alpha=0.5)
+
+            sm = plt.cm.ScalarMappable(
+                cmap=cmap, norm=plt.Normalize(vmin=0, vmax=max(n_frames - 1, 1))
+            )
+            fig.colorbar(sm, ax=ax2d, label="frame")
 
         if save_path:
             fig.savefig(save_path, dpi=150, bbox_inches="tight")

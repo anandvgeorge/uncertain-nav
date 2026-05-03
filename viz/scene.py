@@ -11,6 +11,8 @@ class SceneVisualizer:
         viz = SceneVisualizer(backend="matplotlib")
         viz.add_landmarks(landmarks)
         viz.add_trajectory(trajectory.generate())
+        viz.add_camera_intrinsics(K, width=640, height=480)
+        viz.add_frames(frames)
         viz.render()
 
     Usage — Rerun temporal recording:
@@ -18,6 +20,7 @@ class SceneVisualizer:
         viz.add_landmarks(landmarks)
         viz.add_trajectory(trajectory.generate())
         viz.add_camera_intrinsics(K, width=640, height=480)
+        viz.add_frames(frames)
         viz.render()
         viz.save("recording.rrd")   # optional
 
@@ -29,6 +32,7 @@ class SceneVisualizer:
         self._backend: Backend = self._make_backend(backend, backend_kwargs)
         self._landmarks = None
         self._poses = None          # list[(R, t)]
+        self._frames = None         # list[FrameMeasurement]
         self._K = None
         self._img_width = 640
         self._img_height = 480
@@ -47,6 +51,14 @@ class SceneVisualizer:
             poses: list[(R, t)] — each R is (3,3), t is (3,)
         """
         self._poses = list(poses)
+        return self
+
+    def add_frames(self, frames) -> "SceneVisualizer":
+        """
+        Args:
+            frames: list[FrameMeasurement] from sim.measurement.generate_frames()
+        """
+        self._frames = list(frames)
         return self
 
     def add_camera_intrinsics(
@@ -72,6 +84,7 @@ class SceneVisualizer:
     def clear(self) -> "SceneVisualizer":
         self._landmarks = None
         self._poses = None
+        self._frames = None
         self._K = None
         return self
 
@@ -87,6 +100,8 @@ class SceneVisualizer:
         - Loops over trajectory poses, calling log_trajectory_step() per step.
           - For matplotlib: accumulates state; only the final call matters.
           - For Rerun: each step becomes a separate frame on the "frame" timeline.
+        - If frames have been added via add_frames(), also logs per-frame
+          observation data (visible landmark highlights, rays, 2D image plane).
         - Calls finalize() when done.
         """
         if self._landmarks is not None:
@@ -110,6 +125,18 @@ class SceneVisualizer:
                 R=np.eye(3),
                 t=np.zeros(3),
             )
+
+        if self._frames is not None:
+            assert self._landmarks is not None, (
+                "add_landmarks() must be called before render() when frames are present"
+            )
+            for frame in self._frames:
+                self._backend.log_frame_observations(
+                    step=frame.step,
+                    cam_pos=frame.t,
+                    visible_world_pts=self._landmarks[frame.ids],
+                    uv=frame.uv,
+                )
 
         self._backend.finalize()
 

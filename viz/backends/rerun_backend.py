@@ -128,6 +128,47 @@ class RerunBackend(Backend):
                 ),
             )
 
+    def log_frame_observations(
+        self,
+        step: int,
+        cam_pos: np.ndarray,
+        visible_world_pts: np.ndarray,
+        uv: np.ndarray,
+    ) -> None:
+        rr = self._rr
+        rr.set_time("frame", sequence=step)
+
+        if len(visible_world_pts) > 0:
+            # Rays: arrows from camera center to each visible landmark
+            origins = np.tile(cam_pos, (len(visible_world_pts), 1))
+            vectors = visible_world_pts - cam_pos
+            rr.log(
+                "world/camera/rays",
+                rr.Arrows3D(
+                    origins=origins,
+                    vectors=vectors,
+                    colors=[200, 200, 50],
+                    radii=0.01,
+                ),
+            )
+
+            # Visible landmarks highlighted in the 3D world
+            rr.log(
+                "world/visible_landmarks",
+                rr.Points3D(visible_world_pts, colors=[255, 140, 0], radii=0.08),
+            )
+
+            # 2D projected points — logged under the Pinhole entity so Rerun
+            # renders them inside the camera image panel automatically
+            rr.log(
+                "world/camera/intrinsics/points",
+                rr.Points2D(uv, colors=[255, 140, 0], radii=3.0),
+            )
+        else:
+            rr.log("world/camera/rays", rr.Clear(recursive=False))
+            rr.log("world/visible_landmarks", rr.Clear(recursive=False))
+            rr.log("world/camera/intrinsics/points", rr.Clear(recursive=False))
+
     def finalize(self, save_path: str | None = None) -> None:
         if save_path is not None:
             self._rr.save(save_path)

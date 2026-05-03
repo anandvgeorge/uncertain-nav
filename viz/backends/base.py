@@ -46,6 +46,24 @@ class Backend(ABC):
         """
 
     @abstractmethod
+    def log_frame_observations(
+        self,
+        step: int,
+        cam_pos: np.ndarray,
+        visible_world_pts: np.ndarray,
+        uv: np.ndarray,
+    ) -> None:
+        """
+        Log per-frame observation data: visible landmarks and their projections.
+
+        Args:
+            step:               integer frame index
+            cam_pos:            (3,) camera position in world frame
+            visible_world_pts:  (M, 3) world-frame positions of visible landmarks
+            uv:                 (M, 2) pixel coordinates of visible landmarks
+        """
+
+    @abstractmethod
     def finalize(self, save_path: str | None = None) -> None:
         """
         Called after all steps have been logged.
