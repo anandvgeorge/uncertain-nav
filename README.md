@@ -22,13 +22,16 @@ This creates `.venv/` and installs all dependencies at the exact versions specif
 
 ## Running experiments
 
+Experiments can be run with YAML configurations file defined in the `configs/` directory. By default, it runs with `configs/phase0/default_config.yaml`. See the [Experiments](experiments/README.md) section for details.
 ```bash
-uv run python -m experiments.phase0.random_points
+uv run python -m experiments.run
+uv run python -m experiments.run --config configs/phase0/default_config.yaml
 ```
 
 Or activate the environment first:
 
 ```bash
 source .venv/bin/activate
-python -m experiments.phase0.random_points
+python -m experiments.run
+python -m experiments.run --config configs/phase0/default_config.yaml
 ```
