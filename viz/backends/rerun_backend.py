@@ -210,6 +210,65 @@ class RerunBackend(Backend):
                 rr.LineStrips2D(seg_strips, colors=seg_colors, radii=seg_radii),
             )
 
+    def log_metrics(self, metrics: dict) -> None:
+        """
+        Log all metrics as Rerun Scalar time-series on the 'frame' timeline.
+
+        Each entry appears as a separate time-series plot in the Rerun viewer
+        under the 'metrics/' entity tree.  Summary stats are logged as a static
+        TextDocument under 'metrics/summary'.
+        """
+        rr = self._rr
+
+        # --- geometric (per-frame) ----------------------------------------
+        for entry in metrics["geometric"]["depth_stats"]:
+            rr.set_time("frame", sequence=entry["t"])
+            rr.log("metrics/depth_mean", rr.Scalars(entry["value"]["mean"]))
+            rr.log("metrics/depth_std",  rr.Scalars(entry["value"]["std"]))
+
+        for entry in metrics["geometric"]["ray_spread"]:
+            rr.set_time("frame", sequence=entry["t"])
+            rr.log("metrics/ray_spread_deg", rr.Scalars(np.degrees(entry["value"])))
+
+        for entry in metrics["geometric"]["visibility_count"]:
+            rr.set_time("frame", sequence=entry["t"])
+            rr.log("metrics/visibility_count", rr.Scalars(entry["value"]))
+
+        # --- temporal (pairwise — log at t0) --------------------------------
+        for entry in metrics["temporal"]["parallax"]:
+            rr.set_time("frame", sequence=entry["t0"])
+            rr.log("metrics/parallax_deg", rr.Scalars(np.degrees(entry["value"])))
+
+        for entry in metrics["temporal"]["pixel_displacement"]:
+            rr.set_time("frame", sequence=entry["t0"])
+            rr.log("metrics/pixel_displacement", rr.Scalars(entry["value"]))
+
+        # --- summary stats (static text document) ---------------------------
+        par_v    = [e["value"] for e in metrics["temporal"]["parallax"]]
+        pix_v    = [e["value"] for e in metrics["temporal"]["pixel_displacement"]]
+        spread_v = [e["value"] for e in metrics["geometric"]["ray_spread"]]
+        vis_v    = [e["value"] for e in metrics["geometric"]["visibility_count"]]
+
+        mean_par = float(np.degrees(np.mean(par_v)))    if par_v    else float("nan")
+        mean_pix = float(np.mean(pix_v))                if pix_v    else float("nan")
+        mean_rs  = float(np.degrees(np.mean(spread_v))) if spread_v else float("nan")
+        avg_vis  = float(np.mean(vis_v))                if vis_v    else float("nan")
+
+        summary = (
+            "## Sequence Summary\n\n"
+            f"| metric | value |\n"
+            f"|---|---|\n"
+            f"| mean_parallax_over_sequence | {mean_par:.4f}° |\n"
+            f"| mean_pixel_disp_over_sequence | {mean_pix:.3f} px |\n"
+            f"| mean_ray_spread | {mean_rs:.4f}° |\n"
+            f"| avg_visibility | {avg_vis:.1f} landmarks |\n"
+        )
+        rr.log(
+            "metrics/summary",
+            rr.TextDocument(summary, media_type=rr.MediaType.MARKDOWN),
+            static=True,
+        )
+
     def finalize(self, save_path: str | None = None) -> None:
         if save_path is not None:
             self._rr.save(save_path)

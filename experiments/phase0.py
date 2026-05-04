@@ -20,4 +20,5 @@ def run(cfg: dict):
     viz.add_landmarks(landmarks)
     viz.add_trajectory(poses)
     viz.add_frames(frames)
+    viz.add_metrics(metrics)
     viz.render()

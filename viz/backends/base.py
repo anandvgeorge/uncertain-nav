@@ -65,6 +65,14 @@ class Backend(ABC):
             uv:                 (M, 2) pixel coordinates of visible landmarks
         """
 
+    def log_metrics(self, metrics: dict) -> None:
+        """
+        Log computed metrics for display.  Optional — default is a no-op.
+
+        Args:
+            metrics: dict as returned by compute_metrics()
+        """
+
     @abstractmethod
     def finalize(self, save_path: str | None = None) -> None:
         """

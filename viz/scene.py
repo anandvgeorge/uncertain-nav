@@ -36,6 +36,7 @@ class SceneVisualizer:
         self._K = None
         self._img_width = 640
         self._img_height = 480
+        self._metrics = None
 
     # ------------------------------------------------------------------
     # Builder interface
@@ -80,12 +81,21 @@ class SceneVisualizer:
         self._backend.img_height = self._img_height
 
         return self
+    
+    def add_metrics(self, metrics: dict) -> "SceneVisualizer":
+        """
+        Args:
+            metrics: dict of computed metrics to display alongside the visualization
+        """
+        self._metrics = metrics
+        return self
 
     def clear(self) -> "SceneVisualizer":
         self._landmarks = None
         self._poses = None
         self._frames = None
         self._K = None
+        self._metrics = None
         return self
 
     # ------------------------------------------------------------------
@@ -138,6 +148,9 @@ class SceneVisualizer:
                     visible_world_pts=self._landmarks[frame.ids],
                     uv=frame.uv,
                 )
+
+        if self._metrics is not None:
+            self._backend.log_metrics(self._metrics)
 
         self._backend.finalize()
 

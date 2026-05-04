@@ -30,6 +30,9 @@ class MatplotlibBackend(Backend):
         # Per-frame observation data accumulated for 2D image plane subplot
         self._obs_frames = []   # list of (step, uv: (M,2))
 
+        # Metrics dict — set via log_metrics() before finalize()
+        self._metrics = None
+
         # Intrinsics used for frustum drawing (set externally by SceneVisualizer)
         self.K = None
         self.img_width = 640
@@ -53,6 +56,9 @@ class MatplotlibBackend(Backend):
         self._positions = list(positions_so_far)
         self._last_R = R
         self._last_t = t
+
+    def log_metrics(self, metrics: dict) -> None:
+        self._metrics = metrics
 
     def log_frame_observations(
         self,
@@ -149,6 +155,97 @@ class MatplotlibBackend(Backend):
 
         if save_path:
             fig.savefig(save_path, dpi=150, bbox_inches="tight")
+        else:
+            plt.show()
+
+        if self._metrics is not None:
+            self._render_metrics_figure(save_path)
+
+    def _render_metrics_figure(self, save_path=None) -> None:
+        """Render a separate 3×2 grid of metric time-series + summary stats."""
+        from matplotlib.gridspec import GridSpec
+
+        metrics = self._metrics
+        fig = plt.figure(figsize=(12, 10))
+        gs = GridSpec(
+            4, 2, figure=fig,
+            height_ratios=[1, 1, 1, 0.35],
+            hspace=0.55, wspace=0.35,
+        )
+
+        ax_dm  = fig.add_subplot(gs[0, 0])  # depth_mean
+        ax_ds  = fig.add_subplot(gs[0, 1])  # depth_std
+        ax_rs  = fig.add_subplot(gs[1, 0])  # ray_spread
+        ax_vis = fig.add_subplot(gs[1, 1])  # visibility_count
+        ax_par = fig.add_subplot(gs[2, 0])  # parallax
+        ax_pix = fig.add_subplot(gs[2, 1])  # pixel_displacement
+        ax_st  = fig.add_subplot(gs[3, :])  # summary stats — full width
+
+        # --- extract ---------------------------------------------------------
+        depth_entries = metrics["geometric"]["depth_stats"]
+        t_depth = [e["t"]              for e in depth_entries]
+        d_mean  = [e["value"]["mean"]  for e in depth_entries]
+        d_std   = [e["value"]["std"]   for e in depth_entries]
+
+        spread_entries = metrics["geometric"]["ray_spread"]
+        t_spread = [e["t"]                        for e in spread_entries]
+        spread_v = [np.degrees(e["value"])        for e in spread_entries]
+
+        vis_entries = metrics["geometric"]["visibility_count"]
+        t_vis = [e["t"]     for e in vis_entries]
+        vis_v = [e["value"] for e in vis_entries]
+
+        par_entries = metrics["temporal"]["parallax"]
+        t_par = [e["t0"]                   for e in par_entries]
+        par_v = [np.degrees(e["value"])    for e in par_entries]
+
+        pix_entries = metrics["temporal"]["pixel_displacement"]
+        t_pix = [e["t0"]    for e in pix_entries]
+        pix_v = [e["value"] for e in pix_entries]
+
+        # --- helper ----------------------------------------------------------
+        def _plot(ax, t, v, title, ylabel):
+            ax.plot(t, v, marker="o", markersize=3, linewidth=1.5, color="steelblue")
+            ax.set_title(title, fontsize=9, fontweight="bold")
+            ax.set_xlabel("frame index", fontsize=8)
+            ax.set_ylabel(ylabel, fontsize=8)
+            ax.grid(True, linewidth=0.4, alpha=0.5)
+            ax.tick_params(labelsize=8)
+
+        # --- plots -----------------------------------------------------------
+        _plot(ax_dm,  t_depth,  d_mean,   "depth_mean",         "depth mean (m)")
+        _plot(ax_ds,  t_depth,  d_std,    "depth_std",          "depth std (m)")
+        _plot(ax_rs,  t_spread, spread_v, "ray_spread",         "ray spread (deg)")
+        _plot(ax_vis, t_vis,    vis_v,    "visibility_count",   "visible landmarks")
+        _plot(ax_par, t_par,    par_v,    "parallax",           "parallax (deg)")
+        _plot(ax_pix, t_pix,    pix_v,    "pixel_displacement", "pixel disp (px)")
+
+        # --- summary stats ---------------------------------------------------
+        mean_par = float(np.mean(par_v))    if par_v    else float("nan")
+        mean_pix = float(np.mean(pix_v))    if pix_v    else float("nan")
+        mean_rs  = float(np.mean(spread_v)) if spread_v else float("nan")
+        avg_vis  = float(np.mean(vis_v))    if vis_v    else float("nan")
+
+        stats_text = (
+            f"mean_parallax_over_sequence: {mean_par:.4f}°   |   "
+            f"mean_pixel_disp_over_sequence: {mean_pix:.3f} px   |   "
+            f"mean_ray_spread: {mean_rs:.4f}°   |   "
+            f"avg_visibility: {avg_vis:.1f} landmarks"
+        )
+        ax_st.axis("off")
+        ax_st.text(
+            0.5, 0.5, stats_text,
+            ha="center", va="center", fontsize=9,
+            transform=ax_st.transAxes,
+            bbox=dict(boxstyle="round,pad=0.5", facecolor="#fffde7", edgecolor="#aaaaaa"),
+        )
+
+        fig.suptitle("Metrics over Trajectory", fontsize=12, fontweight="bold")
+
+        if save_path:
+            stem = save_path.rsplit(".", 1)
+            metrics_path = f"{stem[0]}_metrics.{stem[1]}" if len(stem) == 2 else f"{save_path}_metrics.png"
+            fig.savefig(metrics_path, dpi=150, bbox_inches="tight")
         else:
             plt.show()
 
