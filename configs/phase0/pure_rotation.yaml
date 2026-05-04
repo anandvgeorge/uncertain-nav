@@ -1,0 +1,30 @@
+phase: 0
+seed: 42
+
+landmarks:
+  type: random_3d  # random_3d | planar | corridor | file
+  n_points: 200
+  # --- random_3d ---
+  x_range: [3, 10]
+  y_range: [-5, 5]
+  z_range: [-5, 5]
+
+camera:
+  fx: 500
+  fy: 500
+  cx: 320
+  cy: 240
+  width: 640
+  height: 480
+
+trajectory:
+  type: rotation        # straight | circular | rotation
+  dt: 0.1
+  duration: 10.0
+  # --- rotation ---
+  position: [4, 0, 0]
+  angular_rate: 0.3
+  axis: x             # x | y | z
+
+viz:
+  backend: rerun        # rerun | matplotlib

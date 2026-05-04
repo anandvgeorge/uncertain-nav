@@ -1,0 +1,31 @@
+phase: 0
+seed: 42
+
+landmarks:
+  type: planar  # random_3d | planar | corridor | file
+  n_points: 200
+  # --- planar ---
+  plane_z: 5.0
+  x_range: [0, 10]
+  y_range: [-4, 4]
+
+camera:
+  fx: 500
+  fy: 500
+  cx: 320
+  cy: 240
+  width: 640
+  height: 480
+
+trajectory:
+  type: straight        # straight | circular | rotation
+  dt: 0.1
+  duration: 10.0
+  # --- straight ---
+  start: [0, 0, 0]
+  end: [10, 0, 0]
+  orientation: fixed    # fixed | look_at
+  euler_angle: [0, -90, 0] # roll, pitch, yaw in degrees, ZYX order
+
+viz:
+  backend: rerun        # rerun | matplotlib
