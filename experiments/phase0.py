@@ -1,4 +1,5 @@
 from sim.sim import generate_dataset
+from metrics.phase0_metrics import compute_metrics
 from viz.scene import SceneVisualizer
 
 def run(cfg: dict):
@@ -8,6 +9,9 @@ def run(cfg: dict):
     landmarks = data["landmarks"]
     poses = data["trajectory"]
     frames = data["frames"]
+    
+    # compute metrics
+    metrics = compute_metrics(frames)
 
     # visualise
     viz_cfg = cfg["viz"]
