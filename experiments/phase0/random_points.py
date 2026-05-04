@@ -30,8 +30,8 @@ def run(cfg: dict):
     frames = generate_frames(cam, poses, landmarks)
 
     # visualise
-    viz_cfg = cfg.get("viz", {})
-    viz = SceneVisualizer(backend=viz_cfg.get("backend", "matplotlib"))
+    viz_cfg = cfg["viz"]
+    viz = SceneVisualizer(backend=viz_cfg["backend"])
     viz.add_camera_intrinsics(K=cam.K, width=cam.width, height=cam.height)
     viz.add_landmarks(landmarks)
     viz.add_trajectory(poses)

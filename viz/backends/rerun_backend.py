@@ -51,6 +51,9 @@ class RerunBackend(Backend):
         self.img_width = 640
         self.img_height = 480
 
+        # Per-landmark 2D trail history: bytes(world_pt) -> list of (2,) uv arrays
+        self._uv_trails: dict[bytes, list[np.ndarray]] = {}
+
     # ------------------------------------------------------------------
     # Backend protocol
     # ------------------------------------------------------------------
@@ -165,10 +168,47 @@ class RerunBackend(Backend):
                 "world/camera/intrinsics/points",
                 rr.Points2D(uv, colors=[255, 140, 0], radii=3.0),
             )
+
+            # Update per-landmark trails using world position as a stable key
+            for i, world_pt in enumerate(visible_world_pts):
+                key = world_pt.tobytes()
+                if key not in self._uv_trails:
+                    self._uv_trails[key] = []
+                self._uv_trails[key].append(uv[i])
         else:
             rr.log("world/camera/rays", rr.Clear(recursive=False))
             rr.log("world/visible_landmarks", rr.Clear(recursive=False))
             rr.log("world/camera/intrinsics/points", rr.Clear(recursive=False))
+
+        # Growing 2D trails with temporal glow — each trail is split into
+        # individual 2-point segments so each segment can carry its own colour.
+        # Oldest segment: dim amber, nearly transparent.
+        # Newest segment: bright white-yellow, fully opaque.
+        seg_strips: list[np.ndarray] = []
+        seg_colors: list[list[int]] = []
+        seg_radii: list[float] = []
+
+        for trail_pts in self._uv_trails.values():
+            if len(trail_pts) < 2:
+                continue
+            pts = np.array(trail_pts)   # (n, 2)
+            n_segs = len(pts) - 1
+            for i in range(n_segs):
+                age = i / n_segs        # 0 = oldest segment, approaches 1 for newest
+                alpha  = int(20 + 235 * age)           # 20 → 255  (fade in)
+                red    = 255
+                green  = int(140 + 115 * age)          # 140 → 255 (amber → white)
+                blue   = int(50  + 205 * age)          # 50  → 255 (amber → white)
+                radius = 0.8 + 1.6 * age               # thin old, thick new
+                seg_strips.append(pts[i : i + 2])
+                seg_colors.append([red, green, blue, alpha])
+                seg_radii.append(radius)
+
+        if seg_strips:
+            rr.log(
+                "world/camera/intrinsics/trails",
+                rr.LineStrips2D(seg_strips, colors=seg_colors, radii=seg_radii),
+            )
 
     def finalize(self, save_path: str | None = None) -> None:
         if save_path is not None:
