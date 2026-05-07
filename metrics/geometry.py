@@ -6,6 +6,15 @@ def depth_stats(frame):
     depth = frame.depth
     assert depth.ndim == 1
 
+    if len(depth) == 0:
+        return {
+            "mean": float("nan"),
+            "median": float("nan"),
+            "std": float("nan"),
+            "min": float("nan"),
+            "max": float("nan"),
+        }
+
     return {
         "mean": float(np.mean(depth)),
         "median": float(np.median(depth)),
