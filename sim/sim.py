@@ -19,8 +19,20 @@ def generate_dataset(cfg: dict):
     poses = create_trajectory(cfg["trajectory"]).generate()
 
     # measurements
-    frames = generate_frames(cam, poses, landmarks)
-    
+    measurement_cfg = cfg.get("measurement", {})
+    noise_cfg = measurement_cfg.get("noise") if measurement_cfg else None
+    noise_seed = cfg.get("seed", 0)
+    if noise_cfg:
+        noise_seed = noise_cfg.get("seed", measurement_cfg.get("seed", noise_seed))
+
+    frames = generate_frames(
+        cam,
+        poses,
+        landmarks,
+        noise_cfg=noise_cfg,
+        seed=noise_seed,
+    )
+
     return {
         "landmarks": landmarks,
         "camera": cam,

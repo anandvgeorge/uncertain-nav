@@ -1,7 +1,7 @@
 import numpy as np
 
 from sim.camera import CameraModel
-from sim.measurement import generate_frames
+from sim.measurement import add_measurement_noise, generate_frames
 
 
 def _simple_setup():
@@ -170,4 +170,45 @@ def test_multiple_frames_consistency():
     # common IDs should exist
     common = np.intersect1d(ids_0, ids_1)
     assert len(common) > 0
-    
+
+
+def test_disabled_measurement_noise_preserves_clean_pixels():
+    cam, landmarks, poses = _simple_setup()
+
+    frame = generate_frames(
+        cam,
+        poses,
+        landmarks,
+        noise_cfg={"enabled": False, "sigma_px": 2.0},
+    )[0]
+
+    assert np.allclose(frame.uv, frame.uv_clean)
+    assert np.allclose(frame.noise_px, np.zeros_like(frame.uv))
+
+
+def test_measurement_noise_is_deterministic_for_seed():
+    cam, landmarks, poses = _simple_setup()
+    noise_cfg = {"enabled": True, "sigma_px": 1.0}
+
+    frame_a = generate_frames(cam, poses, landmarks, noise_cfg=noise_cfg, seed=7)[0]
+    frame_b = generate_frames(cam, poses, landmarks, noise_cfg=noise_cfg, seed=7)[0]
+    frame_c = generate_frames(cam, poses, landmarks, noise_cfg=noise_cfg, seed=8)[0]
+
+    assert np.allclose(frame_a.uv, frame_b.uv)
+    assert np.allclose(frame_a.noise_px, frame_a.uv - frame_a.uv_clean)
+    assert not np.allclose(frame_a.uv, frame_c.uv)
+
+
+def test_measurement_noise_supports_per_axis_sigma():
+    uv = np.zeros((1000, 2))
+    rng = np.random.default_rng(0)
+
+    uv_noisy, noise_px = add_measurement_noise(
+        uv,
+        {"enabled": True, "sigma_u": 1.0, "sigma_v": 0.0},
+        rng,
+    )
+
+    assert np.allclose(uv_noisy, noise_px)
+    assert not np.allclose(noise_px[:, 0], 0.0)
+    assert np.allclose(noise_px[:, 1], 0.0)
