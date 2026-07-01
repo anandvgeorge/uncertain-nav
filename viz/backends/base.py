@@ -53,6 +53,7 @@ class Backend(ABC):
         points_cam: np.ndarray,
         visible_world_pts: np.ndarray,
         uv: np.ndarray,
+        uv_clean: np.ndarray | None = None,
     ) -> None:
         """
         Log per-frame observation data: visible landmarks and their projections.
@@ -62,7 +63,8 @@ class Backend(ABC):
             cam_pos:            (3,) camera position in world frame
             points_cam:         (M, 3) visible landmark positions in camera (RDF) frame
             visible_world_pts:  (M, 3) world-frame positions of visible landmarks
-            uv:                 (M, 2) pixel coordinates of visible landmarks
+            uv:                 (M, 2) observed pixel coordinates of visible landmarks
+            uv_clean:           (M, 2) ideal pixel coordinates before measurement noise
         """
 
     def log_metrics(self, metrics: dict) -> None:

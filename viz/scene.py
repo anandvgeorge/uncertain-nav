@@ -81,7 +81,7 @@ class SceneVisualizer:
         self._backend.img_height = self._img_height
 
         return self
-    
+
     def add_metrics(self, metrics: dict) -> "SceneVisualizer":
         """
         Args:
@@ -147,6 +147,7 @@ class SceneVisualizer:
                     points_cam=frame.points_cam,
                     visible_world_pts=self._landmarks[frame.ids],
                     uv=frame.uv,
+                    uv_clean=getattr(frame, "uv_clean", None),
                 )
 
         if self._metrics is not None:

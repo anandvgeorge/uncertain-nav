@@ -138,9 +138,12 @@ class RerunBackend(Backend):
         points_cam: np.ndarray,
         visible_world_pts: np.ndarray,
         uv: np.ndarray,
+        uv_clean: np.ndarray | None = None,
     ) -> None:
         rr = self._rr
         rr.set_time("frame", sequence=step)
+        if uv_clean is None:
+            uv_clean = uv
 
         if len(visible_world_pts) > 0:
             # Rays: arrows from camera center to each visible landmark
@@ -163,10 +166,22 @@ class RerunBackend(Backend):
             )
 
             # 2D projected points — logged under the Pinhole entity so Rerun
-            # renders them inside the camera image panel automatically
+            # renders them inside the camera image panel automatically.
             rr.log(
-                "world/camera/intrinsics/points",
+                "world/camera/intrinsics/points_clean",
+                rr.Points2D(uv_clean, colors=[70, 130, 180], radii=2.0),
+            )
+            rr.log(
+                "world/camera/intrinsics/points_noisy",
                 rr.Points2D(uv, colors=[255, 140, 0], radii=3.0),
+            )
+            rr.log(
+                "world/camera/intrinsics/noise_vectors",
+                rr.LineStrips2D(
+                    [np.array([clean_pt, noisy_pt]) for clean_pt, noisy_pt in zip(uv_clean, uv)],
+                    colors=[160, 160, 160, 120],
+                    radii=0.5,
+                ),
             )
 
             # Update per-landmark trails using world position as a stable key
@@ -178,7 +193,9 @@ class RerunBackend(Backend):
         else:
             rr.log("world/camera/rays", rr.Clear(recursive=False))
             rr.log("world/visible_landmarks", rr.Clear(recursive=False))
-            rr.log("world/camera/intrinsics/points", rr.Clear(recursive=False))
+            rr.log("world/camera/intrinsics/points_clean", rr.Clear(recursive=False))
+            rr.log("world/camera/intrinsics/points_noisy", rr.Clear(recursive=False))
+            rr.log("world/camera/intrinsics/noise_vectors", rr.Clear(recursive=False))
 
         # Growing 2D trails with temporal glow — each trail is split into
         # individual 2-point segments so each segment can carry its own colour.

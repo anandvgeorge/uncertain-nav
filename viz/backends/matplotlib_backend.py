@@ -28,7 +28,7 @@ class MatplotlibBackend(Backend):
         self._last_t = None
 
         # Per-frame observation data accumulated for 2D image plane subplot
-        self._obs_frames = []   # list of (step, uv: (M,2))
+        self._obs_frames = []   # list of (step, uv, uv_clean)
 
         # Metrics dict — set via log_metrics() before finalize()
         self._metrics = None
@@ -67,8 +67,11 @@ class MatplotlibBackend(Backend):
         points_cam: np.ndarray,
         visible_world_pts: np.ndarray,
         uv: np.ndarray,
+        uv_clean: np.ndarray | None = None,
     ) -> None:
-        self._obs_frames.append((step, uv))
+        if uv_clean is None:
+            uv_clean = uv
+        self._obs_frames.append((step, uv, uv_clean))
 
     def finalize(self, save_path=None) -> None:
         has_obs = bool(self._obs_frames)
@@ -136,22 +139,53 @@ class MatplotlibBackend(Backend):
         if ax2d is not None:
             n_frames = len(self._obs_frames)
             cmap = plt.cm.plasma
-            for step, uv in self._obs_frames:
+            for idx, (step, uv, uv_clean) in enumerate(self._obs_frames):
                 color = cmap(step / max(n_frames - 1, 1))
-                ax2d.scatter(uv[:, 0], uv[:, 1], s=10, color=color, alpha=0.7)
+                clean_label = "clean projection" if idx == 0 else None
+                noisy_label = "noisy measurement" if idx == 0 else None
+                noise_label = "noise vector" if idx == 0 else None
+
+                ax2d.scatter(
+                    uv_clean[:, 0],
+                    uv_clean[:, 1],
+                    s=10,
+                    color="steelblue",
+                    alpha=0.35,
+                    label=clean_label,
+                )
+                ax2d.scatter(
+                    uv[:, 0],
+                    uv[:, 1],
+                    s=12,
+                    color=color,
+                    alpha=0.75,
+                    label=noisy_label,
+                )
+
+                for clean_pt, noisy_pt in zip(uv_clean, uv):
+                    ax2d.plot(
+                        [clean_pt[0], noisy_pt[0]],
+                        [clean_pt[1], noisy_pt[1]],
+                        color="gray",
+                        linewidth=0.4,
+                        alpha=0.25,
+                        label=noise_label,
+                    )
+                    noise_label = None
 
             ax2d.set_xlim(0, self.img_width)
             ax2d.set_ylim(self.img_height, 0)   # v-axis points down
             ax2d.set_aspect("equal")
             ax2d.set_xlabel("u (px)")
             ax2d.set_ylabel("v (px)")
-            ax2d.set_title("Image plane  (early=dark → late=bright)")
+            ax2d.set_title("Image plane observations")
             ax2d.grid(True, linewidth=0.4, alpha=0.5)
+            ax2d.legend(fontsize=8, loc="upper right")
 
             sm = plt.cm.ScalarMappable(
                 cmap=cmap, norm=plt.Normalize(vmin=0, vmax=max(n_frames - 1, 1))
             )
-            fig.colorbar(sm, ax=ax2d, label="frame")
+            fig.colorbar(sm, ax=ax2d, label="noisy frame color")
 
         if save_path:
             fig.savefig(save_path, dpi=150, bbox_inches="tight")
@@ -248,5 +282,3 @@ class MatplotlibBackend(Backend):
             fig.savefig(metrics_path, dpi=150, bbox_inches="tight")
         else:
             plt.show()
-
-    
