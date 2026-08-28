@@ -39,3 +39,20 @@ def euler_to_R(euler_deg):
     
     rx, ry, rz = np.deg2rad(euler_deg)
     return rot_z(rz) @ rot_y(ry) @ rot_x(rx)
+
+def skew(v):
+    """Return the skew-symmetric matrix of a vector."""
+    return np.array([[0, -v[2], v[1]],
+                     [v[2], 0, -v[0]],
+                     [-v[1], v[0], 0]])
+
+def exp_so3(theta):
+    """Convert a 3D axis-angle rotation vector to a 3×3 rotation matrix
+    using the SO(3) exponential map (Rodrigues' formula)."""
+    theta_norm = np.linalg.norm(theta)
+    if theta_norm < 1e-6:
+        return np.eye(3) + skew(theta)
+    else:
+        k = theta / theta_norm
+        K = skew(k)
+        return np.eye(3) + np.sin(theta_norm) * K + (1 - np.cos(theta_norm)) * (K @ K)

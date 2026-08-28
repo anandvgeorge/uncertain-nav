@@ -5,6 +5,7 @@ from utils.config import load_config
 
 # phase entrypoints
 from experiments.phase0 import run as run_phase0
+from experiments.phase1 import run as run_phase1
 
 DEFAULT_CFG = Path(__file__).parent.parent / "configs" / "phase0" / "default_config.yaml"
 
@@ -29,7 +30,7 @@ def main():
         run_phase0(cfg)
 
     elif phase == 1:
-        pass
+        run_phase1(cfg)
 
     else:
         raise ValueError(f"Unsupported phase: {phase}")
